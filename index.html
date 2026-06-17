@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Retro Brick Breaker</title>
+    <style>
+        /* Overall page styling with a dark, modern gradient background */
+        * { 
+            padding: 0; 
+            margin: 0; 
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #1e1e2f, #111119);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #ffffff;
+            padding: 20px;
+        }
+
+        /* Main container holding the game components together */
+        .game-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Styled game title */
+        h1 {
+            font-size: 28px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            background: linear-gradient(45deg, #0095DD, #00ffcc);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 12px rgba(0, 149, 221, 0.3);
+        }
+
+        /* Level Selector Screen styling */
+        #menuContainer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 400px;
+            height: 600px;
+            background: #0f0f14;
+            border: 2px solid #0095DD;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 149, 221, 0.2);
+        }
+
+        .menu-title {
+            font-size: 20px;
+            margin-bottom: 30px;
+            color: #8a8a9e;
+            letter-spacing: 1px;
+        }
+
+        .menu-btn {
+            width: 160px;
+            padding: 12px 24px;
+            margin: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-easy {
+            background: #0095DD;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 149, 221, 0.3);
+        }
+        .btn-easy:hover {
+            background: #0077b3;
+            transform: translateY(-2px);
+        }
+
+        .btn-hard {
+            background: #ff4757;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(255, 71, 87, 0.3);
+        }
+        .btn-hard:hover {
+            background: #e04050;
+            transform: translateY(-2px);
+        }
+
+        /* Canvas game board styling */
+        #myCanvas { 
+            background: #0f0f14; 
+            border: 2px solid #0095DD;
+            border-radius: 8px;
+            display: none; 
+            box-shadow: 0 0 20px rgba(0, 149, 221, 0.2);
+        }
+
+        /* Instructions footer panel */
+        .instructions {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #8a8a9e;
+            text-align: center;
+            line-height: 1.5;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .key {
+            background: #33334d;
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            border-bottom: 2px solid #1a1a26;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper">
+        <h1>Brick Breaker</h1>
+        
+        <div id="menuContainer">
+            <div class="menu-title">SELECT DIFFICULTY</div>
+            <button class="menu-btn btn-easy" onclick="startGame('easy')">Easy</button>
+            <button class="menu-btn btn-hard" onclick="startGame('hard')">Hard</button>
+        </div>
+
+        <canvas id="myCanvas" width="400" height="600"></canvas>
+        
+        <div class="instructions">
+            Use your <span class="key">Mouse</span> or <span class="key">←</span> <span class="key">→</span> Arrow Keys to move.<br>Press <span class="key">Spacebar</span> to Pause / Unpause.
+        </div>
+    </div>
+
+<script>
+    var canvas = document.getElementById("myCanvas");
+    var ctx = canvas.getContext("2d");
+
+    // Dynamic Variables 
+    var x = canvas.width / 2;
+    var y = canvas.height - 30;
+    var dx;
+    var dy;
+    var ballRadius = 10;
+
+    var paddleHeight = 12; 
+    var paddleWidth = 75; // Always set to standard normal size now
+    var paddleX;
+    var rightPressed = false;
+    var leftPressed = false;
+
+    var isPaused = false;
+
+    // Brick Layout Configurations
+    var brickRowCount;
+    var brickColumnCount = 5;
+    var brickWidth = 65; 
+    var brickHeight = 20;
+    var brickPadding = 10;
+    var brickOffsetTop = 45; 
+    var brickOffsetLeft = 15;
+    var bricks = [];
+
+    var score = 0;
+    var lives;
+    var currentSpeed; 
+
+    // Event Listeners
+    document.addEventListener("keydown", keyDownHandler, false);
+    document.addEventListener("keyup", keyUpHandler, false);
+    document.addEventListener("mousemove", mouseMoveHandler, false);
+
+    function keyDownHandler(e) {
+        if(e.keyCode == 39) { 
+            rightPressed = true; 
+        }
+        else if(e.keyCode == 37) { 
+            leftPressed = true; 
+        }
+        else if(e.keyCode == 32) {
+            e.preventDefault(); 
+            isPaused = !isPaused;
+        }
+    }
+
+    function keyUpHandler(e) {
+        if(e.keyCode == 39) { rightPressed = false; }
+        else if(e.keyCode == 37) { leftPressed = false; }
+    }
+
+    function mouseMoveHandler(e) {
+        var rect = canvas.getBoundingClientRect();
+        var relativeX = e.clientX - rect.left;
+        if(relativeX > 0 && relativeX < canvas.width) {
+            paddleX = relativeX - paddleWidth / 2;
+        }
+    }
+
+    // Helper function to launch the ball dynamically with a random angle configuration
+    function setRandomInitialVector() {
+        // Generates a random horizontal angle speed variation between -currentSpeed and +currentSpeed
+        dx = (Math.random() * 2 - 1) * currentSpeed;
+        
+        // Ensure the ball doesn't drop straight up and down vertically if dx is zero
+        if (Math.abs(dx) < 1) {
+            dx = dx < 0 ? -2 : 2;
+        }
+        
+        // Always push the ball upwards towards the brick fields initially
+        dy = -currentSpeed; 
+    }
+
+    // Level configuration initialization function
+    function startGame(mode) {
+        document.getElementById("menuContainer").style.display = "none";
+        canvas.style.display = "block";
+
+        if (mode === 'easy') {
+            currentSpeed = 4;
+            lives = 3;
+            brickRowCount = 3; 
+        } else if (mode === 'hard') {
+            currentSpeed = 7;  // Ball moves faster for the challenge
+            lives = 1;         
+            brickRowCount = 4; // 4 rows * 5 columns = 20 bricks
+        }
+
+        paddleX = (canvas.width - paddleWidth) / 2;
+        setRandomInitialVector(); // Generates unpredictable pathing angles at launch
+
+        // Populate brick layouts structurally
+        for(var c = 0; c < brickColumnCount; c++) {
+            bricks[c] = [];
+            for(var r = 0; r < brickRowCount; r++) {
+                bricks[c][r] = { x: 0, y: 0, status: 1 };
+            }
+        }
+
+        draw();
+    }
+
+    // Collision Detection Logic
+    function collisionDetection() {
+        for(var c = 0; c < brickColumnCount; c++) {
+            for(var r = 0; r < brickRowCount; r++) {
+                var b = bricks[c][r];
+                if(b.status == 1) {
+                    if(x > b.x && x < b.x + brickWidth && y > b.y && y < b.y + brickHeight) {
+                        dy = -dy;
+                        b.status = 0;
+                        score++;
+                        if(score == brickRowCount * brickColumnCount) {
+                            alert("YOU WIN, CONGRATULATIONS!");
+                            document.location.reload();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function drawBall() {
+        ctx.beginPath();
+        ctx.arc(x, y, ballRadius, 0, Math.PI*2);
+        ctx.fillStyle = "#00ffcc"; 
+        ctx.fill();
+        ctx.closePath();
+    }
+
+    function drawPaddle() {
+        ctx.beginPath();
+        ctx.rect(paddleX, canvas.height - paddleHeight, paddleWidth, paddleHeight);
+        ctx.fillStyle = "#0095DD"; 
+        ctx.fill();
+        ctx.closePath();
+    }
+
+    function drawBricks() {
+        for(var c = 0; c < brickColumnCount; c++) {
+            for(var r = 0; r < brickRowCount; r++) {
+                if(bricks[c][r].status == 1) {
+                    var brickX = (c * (brickWidth + brickPadding)) + brickOffsetLeft;
+                    var brickY = (r * (brickHeight + brickPadding)) + brickOffsetTop;
+                    bricks[c][r].x = brickX;
+                    bricks[c][r].y = brickY;
+                    ctx.beginPath();
+                    ctx.rect(brickX, brickY, brickWidth, brickHeight);
+                    
+                    if (r === 0) ctx.fillStyle = "#ff4757"; 
+                    else if (r === 1) ctx.fillStyle = "#ffa502"; 
+                    else if (r === 2) ctx.fillStyle = "#eccc68";
+                    else ctx.fillStyle = "#a8e6cf"; 
+                    
+                    ctx.fill();
+                    ctx.closePath();
+                }
+            }
+        }
+    }
+
+    function drawScore() {
+        ctx.font = "bold 15px Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("Score: " + score, 15, 25);
+    }
+
+    function drawLives() {
+        ctx.font = "bold 15px Arial";
+        ctx.fillStyle = "#ff4757"; 
+        ctx.fillText("Lives: " + lives, canvas.width - 75, 25);
+    }
+
+    function drawPauseText() {
+        ctx.font = "bold 30px Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2);
+        ctx.textAlign = "start"; 
+    }
+
+    // Core Loop Game Engine
+    function draw() {
+        if (isPaused) {
+            drawPauseText();
+            requestAnimationFrame(draw);
+            return;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        drawBricks();
+        drawBall();
+        drawPaddle();
+        drawScore();
+        drawLives();
+        collisionDetection();
+        
+        // Wall Collision Physics
+        if(x + dx > canvas.width - ballRadius || x + dx < ballRadius) {
+            dx = -dx;
+        }
+        if(y + dy < ballRadius) {
+            dy = -dy;
+        } 
+        else if(y + dy > canvas.height - ballRadius) {
+            if(x > paddleX && x < paddleX + paddleWidth) {
+                dy = -dy;
+            }
+            else {
+                lives--;
+                if(!lives) {
+                    alert("GAME OVER");
+                    document.location.reload();
+                }
+                else {
+                    x = canvas.width / 2;
+                    y = canvas.height - 30;
+                    paddleX = (canvas.width - paddleWidth) / 2;
+                    setRandomInitialVector(); // Dynamic random angles reset for multi-life pools
+                }
+            }
+        }
+        
+        // Paddle Keyboard Boundaries Updates
+        if(rightPressed && paddleX < canvas.width - paddleWidth) {
+            paddleX += 7;
+        }
+        else if(leftPressed && paddleX > 0) {
+            paddleX -= 7;
+        }
+        
+        x += dx;
+        y += dy;
+        
+        requestAnimationFrame(draw);
+    }
+</script>
+
+</body>
+</html>
