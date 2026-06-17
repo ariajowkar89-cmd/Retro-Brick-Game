@@ -162,7 +162,7 @@
     var ballRadius = 10;
 
     var paddleHeight = 12; 
-    var paddleWidth = 75; // Always set to standard normal size now
+    var paddleWidth = 75; 
     var paddleX;
     var rightPressed = false;
     var leftPressed = false;
@@ -214,17 +214,11 @@
         }
     }
 
-    // Helper function to launch the ball dynamically with a random angle configuration
     function setRandomInitialVector() {
-        // Generates a random horizontal angle speed variation between -currentSpeed and +currentSpeed
         dx = (Math.random() * 2 - 1) * currentSpeed;
-        
-        // Ensure the ball doesn't drop straight up and down vertically if dx is zero
         if (Math.abs(dx) < 1) {
             dx = dx < 0 ? -2 : 2;
         }
-        
-        // Always push the ball upwards towards the brick fields initially
         dy = -currentSpeed; 
     }
 
@@ -238,13 +232,13 @@
             lives = 3;
             brickRowCount = 3; 
         } else if (mode === 'hard') {
-            currentSpeed = 7;  // Ball moves faster for the challenge
+            currentSpeed = 7;  
             lives = 1;         
-            brickRowCount = 4; // 4 rows * 5 columns = 20 bricks
+            brickRowCount = 4; 
         }
 
         paddleX = (canvas.width - paddleWidth) / 2;
-        setRandomInitialVector(); // Generates unpredictable pathing angles at launch
+        setRandomInitialVector(); 
 
         // Populate brick layouts structurally
         for(var c = 0; c < brickColumnCount; c++) {
@@ -257,20 +251,27 @@
         draw();
     }
 
-    // Collision Detection Logic
+    // Fixed Watertight Brick Collision Detection Logic (accounts for ball radius)
     function collisionDetection() {
         for(var c = 0; c < brickColumnCount; c++) {
             for(var r = 0; r < brickRowCount; r++) {
                 var b = bricks[c][r];
                 if(b.status == 1) {
-                    if(x > b.x && x < b.x + brickWidth && y > b.y && y < b.y + brickHeight) {
-                        dy = -dy;
-                        b.status = 0;
-                        score++;
+                    // Check if the outer edge of the ball hits anywhere inside the brick boundaries
+                    if (x + ballRadius > b.x && 
+                        x - ballRadius < b.x + brickWidth && 
+                        y + ballRadius > b.y && 
+                        y - ballRadius < b.y + brickHeight) {
+                        
+                        dy = -dy; // Reflect vertically
+                        b.status = 0; // Destroy brick immediately
+                        score++; 
+                        
                         if(score == brickRowCount * brickColumnCount) {
                             alert("YOU WIN, CONGRATULATIONS!");
                             document.location.reload();
                         }
+                        return; // Exit function early to prevent double-bouncing in a single frame
                     }
                 }
             }
@@ -353,18 +354,26 @@
         drawLives();
         collisionDetection();
         
-        // Wall Collision Physics
+        // Wall Collision Physics (Left and Right edges)
         if(x + dx > canvas.width - ballRadius || x + dx < ballRadius) {
             dx = -dx;
         }
+        
+        // Ceiling Collision
         if(y + dy < ballRadius) {
             dy = -dy;
         } 
-        else if(y + dy > canvas.height - ballRadius) {
+        // Watertight Paddle Collision Logic
+        else if(y + dy > canvas.height - paddleHeight - ballRadius) {
+            // Check if ball is physically passing over the horizontal span of the paddle
             if(x > paddleX && x < paddleX + paddleWidth) {
-                dy = -dy;
+                // If it hits the surface, snap its position back up and reflect vector immediately
+                if(y < canvas.height - paddleHeight) {
+                    dy = -Math.abs(dy); // Forces ball vector upwards cleanly
+                }
             }
-            else {
+            // Floor Drop Logic
+            else if(y + dy > canvas.height - ballRadius) {
                 lives--;
                 if(!lives) {
                     alert("GAME OVER");
@@ -374,7 +383,7 @@
                     x = canvas.width / 2;
                     y = canvas.height - 30;
                     paddleX = (canvas.width - paddleWidth) / 2;
-                    setRandomInitialVector(); // Dynamic random angles reset for multi-life pools
+                    setRandomInitialVector(); 
                 }
             }
         }
